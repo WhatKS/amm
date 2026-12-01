@@ -80,11 +80,13 @@ $env:GOOS="windows"; $env:GOARCH="amd64"; go build -trimpath -ldflags "-H window
 
 ## Releasing
 
-Pushing a tag such as `v2.0.0` makes GitHub Actions build all three zips and publish them as a release:
+Create a release on GitHub (**Releases → Draft a new release**, new tag such as `v2.1.0`), or push a tag:
 
 ```bash
-git tag v2.0.0 && git push origin v2.0.0
+git tag v2.1.0 && git push origin v2.1.0
 ```
+
+Either way, GitHub Actions builds all three zips and attaches them to that release.
 
 ## Uninstall
 
