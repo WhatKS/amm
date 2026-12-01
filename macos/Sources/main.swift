@@ -65,6 +65,22 @@ func systemIdleSeconds() -> TimeInterval {
     return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyEvent)
 }
 
+// MARK: - Status dot
+
+final class StatusDotView: NSView {
+    var color: NSColor = .systemGray {
+        didSet { needsDisplay = true }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        color.setFill()
+        NSBezierPath(ovalIn: bounds.insetBy(dx: 0.5, dy: 0.5)).fill()
+    }
+
+    // Let clicks fall through to the status bar button.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 // MARK: - App
 
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -79,6 +95,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var userActivityID: IOPMAssertionID = 0
 
     private var statusItem: NSStatusItem!
+    private let statusDot = StatusDotView(frame: .zero)
     private let menu = NSMenu()
     private let infoItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let permissionItem = NSMenuItem(title: "⚠️ Grant Accessibility Permission…",
@@ -153,29 +170,55 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func refreshUI() {
         let paused = screenLocked
+        let trusted = AXIsProcessTrusted()
+
+        // Green = moving the mouse, yellow = running but needs attention
+        // (no Accessibility permission, or paused while locked), gray = stopped.
+        let state: (color: NSColor, text: String)
+        if !isRunning {
+            state = (.systemGray, "Stopped")
+        } else if paused {
+            state = (.systemYellow, "Paused (screen locked)")
+        } else if !trusted {
+            state = (.systemYellow, "Running · needs Accessibility permission")
+        } else {
+            state = (.systemGreen, "Running")
+        }
 
         if let button = statusItem?.button {
-            if let image = NSImage(systemSymbolName: "computermouse.fill",
+            if button.image == nil,
+               let image = NSImage(systemSymbolName: "computermouse.fill",
                                    accessibilityDescription: "AMM") {
                 image.isTemplate = true
                 button.image = image
-            } else {
-                button.title = "AMM"
             }
-            // Dimmed icon = not moving.
-            button.appearsDisabled = !isRunning || paused
+            button.appearsDisabled = !isRunning
+            placeStatusDot(in: button)
+            statusDot.color = state.color
+            button.toolTip = "AMM – " + state.text
         }
 
-        var info = isRunning ? (paused ? "Paused (screen locked)" : "Running") : "Stopped"
+        var info = state.text
         if let last = lastMoved {
             info += " · last moved \(timeFormatter.string(from: last))"
         }
         infoItem.title = info
 
-        permissionItem.isHidden = AXIsProcessTrusted()
+        permissionItem.isHidden = trusted
         startItem.isEnabled = !isRunning
         stopItem.isEnabled = isRunning
         loginItem.state = LoginItem.isEnabled ? .on : .off
+    }
+
+    /// Small colored dot in the bottom-right corner of the menu bar icon.
+    private func placeStatusDot(in button: NSStatusBarButton) {
+        if statusDot.superview !== button {
+            button.addSubview(statusDot)
+        }
+        let size: CGFloat = 6
+        let b = button.bounds
+        let y = button.isFlipped ? b.maxY - size - 3 : b.minY + 3
+        statusDot.frame = NSRect(x: b.maxX - size - 2, y: y, width: size, height: size)
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -212,6 +255,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func tick() {
+        defer { refreshUI() }   // also picks up a newly granted permission
         guard isRunning, !systemAsleep, !screenLocked else { return }
         if systemIdleSeconds() >= kIdleSeconds {
             moveMouse()

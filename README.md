@@ -33,7 +33,13 @@ Both platforms share the same menu:
 | Launch at Login | Starts AMM when you log in |
 | Quit | |
 
-The icon is dimmed whenever AMM is not moving the mouse (stopped, or the screen is locked).
+A small dot on the icon shows the state at a glance:
+
+| Dot | Meaning |
+|---|---|
+| 🟢 Green | Running, and AMM can move the mouse |
+| 🟡 Yellow | Running but needs attention: paused while the screen is locked, or (macOS) Accessibility permission is missing |
+| ⚪ Gray, with a dimmed icon | Stopped |
 
 ## How it works
 

@@ -32,11 +32,17 @@ const (
 	runKeyPath  = `Software\Microsoft\Windows\CurrentVersion\Run`
 )
 
-//go:embed assets/tray_active.ico
-var iconActive []byte
+// Tray icon states, same as macOS: green = moving the mouse,
+// yellow = paused (session locked), gray = stopped.
 
-//go:embed assets/tray_inactive.ico
-var iconInactive []byte
+//go:embed assets/tray_running.ico
+var iconRunningICO []byte
+
+//go:embed assets/tray_attention.ico
+var iconAttentionICO []byte
+
+//go:embed assets/tray_stopped.ico
+var iconStoppedICO []byte
 
 // ---------------------------------------------------------------- Win32 API
 
@@ -230,8 +236,9 @@ func utf16(s string) *uint16 {
 type app struct {
 	hwnd           uintptr
 	taskbarCreated uint32
-	iconOn         uintptr
-	iconOff        uintptr
+	iconRunning    uintptr
+	iconAttention  uintptr
+	iconStopped    uintptr
 
 	running   bool
 	locked    bool
@@ -324,8 +331,9 @@ func runApp() int {
 	if s, _, _ := pGetSystemMetrics.Call(smCxSmIcon); s > 0 {
 		size = int32(s)
 	}
-	a.iconOn = loadIcon(iconActive, size)
-	a.iconOff = loadIcon(iconInactive, size)
+	a.iconRunning = loadIcon(iconRunningICO, size)
+	a.iconAttention = loadIcon(iconAttentionICO, size)
+	a.iconStopped = loadIcon(iconStoppedICO, size)
 
 	// Session lock / unlock notifications (NOTIFY_FOR_THIS_SESSION = 0).
 	pWTSRegisterSessionNotification.Call(hwnd, 0)
@@ -472,9 +480,13 @@ func trayData() notifyIconData {
 	nid.UID = 1
 	nid.UFlags = nifMessage | nifIcon | nifTip
 	nid.UCallbackMessage = wmTrayCallback
-	nid.HIcon = a.iconOff
-	if a.running && !a.locked {
-		nid.HIcon = a.iconOn // dimmed icon = not moving
+	switch {
+	case !a.running:
+		nid.HIcon = a.iconStopped
+	case a.locked:
+		nid.HIcon = a.iconAttention
+	default:
+		nid.HIcon = a.iconRunning
 	}
 	tip, _ := syscall.UTF16FromString(appName + " – " + statusText())
 	copy(nid.SzTip[:len(nid.SzTip)-1], tip)
