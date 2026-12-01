@@ -1,0 +1,64 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal AMM.app
+        run: make -C macos build
+      - name: Zip
+        run: cd macos/build && ditto -c -k --keepParent AMM.app ../../AMM-macOS-universal.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: AMM-macOS-universal.zip
+
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows/go.mod
+      - name: Vet
+        working-directory: windows
+        run: GOOS=windows GOARCH=amd64 go vet ./...
+      - name: Build AMM.exe (x64 + ARM64)
+        working-directory: windows
+        run: |
+          for arch in amd64 arm64; do
+            mkdir -p ../dist/$arch
+            GOOS=windows GOARCH=$arch CGO_ENABLED=0 \
+              go build -trimpath -ldflags "-H windowsgui -s -w" -o ../dist/$arch/AMM.exe .
+          done
+          cd ../dist
+          (cd amd64 && zip -q ../AMM-Windows-x64.zip AMM.exe)
+          (cd arm64 && zip -q ../AMM-Windows-arm64.zip AMM.exe)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/*.zip --repo "$GITHUB_REPOSITORY" --title "AMM $GITHUB_REF_NAME" --generate-notes

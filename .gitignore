@@ -1,0 +1,7 @@
+# macOS
+macos/build/
+.DS_Store
+
+# Windows
+*.exe
+dist/
