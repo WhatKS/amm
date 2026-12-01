@@ -4,6 +4,13 @@ A tiny menu bar / system tray app that keeps your computer awake and your status
 
 **macOS** (Apple Silicon + Intel) and **Windows** (x64 + ARM64). Neither build has dependencies.
 
+<p align="center">
+  <img src="docs/macos-menu.png" width="48%" alt="AMM menu on the macOS menu bar">
+  &nbsp;
+  <img src="docs/windows-menu.png" width="48%" alt="AMM menu in the Windows system tray">
+</p>
+<p align="center"><sub>macOS (left) and Windows (right). Mockups; the real menus use your system's own look.</sub></p>
+
 This is a native rewrite of [prashantgupta24/automatic-mouse-mover](https://github.com/prashantgupta24/automatic-mouse-mover). The original ships only an Intel build for macOS, which runs under Rosetta on Apple Silicon and crashes from time to time.
 
 ## Download
@@ -34,6 +41,8 @@ Both platforms share the same menu:
 | Quit | |
 
 A small dot on the icon shows the state at a glance:
+
+<p align="center"><img src="docs/status-states.png" width="720" alt="Status dot states: green running, yellow needs attention, gray stopped"></p>
 
 | Dot | Meaning |
 |---|---|
